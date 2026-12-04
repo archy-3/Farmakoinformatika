@@ -2314,6 +2314,8 @@ const ingredients = [
   // Reveal on scroll
   const reveals = document.querySelectorAll("[data-reveal]");
   if ("IntersectionObserver" in window) {
+    // threshold 0: elemen setinggi ribuan piksel (grid kandungan di ponsel)
+    // tidak akan pernah memenuhi ambang persentase, jadi cukup 1px masuk viewport.
     const io = new IntersectionObserver(
       (entries) => {
         entries.forEach((entry) => {
@@ -2323,9 +2325,34 @@ const ingredients = [
           }
         });
       },
-      { threshold: 0.12, rootMargin: "0px 0px -6% 0px" }
+      { threshold: 0, rootMargin: "0px 0px -6% 0px" }
     );
     reveals.forEach((el) => io.observe(el));
+
+    // Cadangan: lompatan scroll instan (anchor) bisa melewati elemen tanpa satu
+    // frame pun terlihat, sehingga observer tidak pernah menyala. Reveal apa pun
+    // yang sudah terlewati/dilewati garis bawah viewport.
+    let ticking = false;
+    const revealPassed = () => {
+      ticking = false;
+      const limit = window.innerHeight * 0.94;
+      reveals.forEach((el) => {
+        if (el.classList.contains("is-revealed")) return;
+        if (el.getBoundingClientRect().top < limit) {
+          el.classList.add("is-revealed");
+          io.unobserve(el);
+        }
+      });
+    };
+    window.addEventListener(
+      "scroll",
+      () => {
+        if (ticking) return;
+        ticking = true;
+        requestAnimationFrame(revealPassed);
+      },
+      { passive: true }
+    );
   } else {
     reveals.forEach((el) => el.classList.add("is-revealed"));
   }
